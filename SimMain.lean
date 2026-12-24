@@ -19,7 +19,7 @@ structure SimConfig where
   seed            : UInt64 := 0x9E3779B97F4A7C15
   packetLossPct   : UInt32 := 0
   crashAtMs       : Option (Timestamp × Nat) := none
-  blockLink       : PeerAddr → PeerAddr → Bool := fun _ _ => false
+  blockLink       : PeerAddr → PeerAddr → Timestamp → Bool := fun _ _ _ => false
 
 /-- Metrics collected during a deterministic simulation run. -/
 structure SimMetrics where
@@ -88,7 +88,7 @@ private def runSim (cfg : SimConfig) : SimMetrics :=
             let (roll, rng1) := randomRange rng 0 99
             let (lat, rng2) := randomRange rng1 5 25
             rng := rng2
-            if cfg.blockLink srcAddr dst || roll < cfg.packetLossPct then
+            if cfg.blockLink srcAddr dst curNow || roll < cfg.packetLossPct then
               dr := dr + 1
             else
               q := q.push {
@@ -234,7 +234,7 @@ def main : IO UInt32 := do
     numNodes := 6,
     durationMs := 8000,
     seed := 0x3333444455556666,
-    blockLink := fun src dst => src.port == 9001 && dst.port == 9002
+    blockLink := fun src dst _ => src.port == 9001 && dst.port == 9002
   }
   let node1Sees2 := s3.nodes[0]!.getMember? 2 |>.map (·.status)
   IO.println s!"[Suite 3] Asymmetric Drop (1->2 blocked): sent={s3.packetsSent}, pingReqs={s3.pingReqCount}, Node 1 view of Node 2={repr node1Sees2}, falseDead={s3.maxAliveFalseDead}"
@@ -282,5 +282,24 @@ def main : IO UInt32 := do
       IO.eprintln s!"FAIL [Suite 5]: N={n} expected {n - 1}/{n - 1} dead observers, got {observers}, falseDead={m.maxAliveFalseDead}."
       return 1
 
-  IO.println "\nAll 5 SWIM Deterministic Simulation Testing (DST) suites PASSED!"
+  -- Suite 6: Node 2 is isolated for 2s, then refutes the resulting suspicion with a higher incarnation
+  let s6 := runSim {
+    name := "Suspicion Refutation",
+    numNodes := 6,
+    durationMs := 10000,
+    seed := 0x6666777788889999,
+    blockLink := fun src dst now =>
+      now >= 1000 && now < 3000 && (src.port == 9002 || dst.port == 9002)
+  }
+  let node2Inc := s6.nodes[1]!.incarnation
+  let refutedAt := s6.nodes.foldl (init := 0) fun c st =>
+    match st.getMember? 2 with
+    | some m => if m.status == MemberStatus.alive && m.incarnation == node2Inc then c + 1 else c
+    | none => c
+  IO.println s!"\n[Suite 6] Suspicion Refutation (Node 2 isolated 1000-3000ms): node2Incarnation={node2Inc}, aliveObservers={refutedAt}/5, falseDead={s6.maxAliveFalseDead}"
+  if node2Inc == 0 || refutedAt != 5 || s6.maxAliveFalseDead != 0 then
+    IO.eprintln s!"FAIL [Suite 6]: Expected Node 2 to refute suspicion and be ALIVE on 5/5 peers (got {refutedAt}, incarnation={node2Inc}, falseDead={s6.maxAliveFalseDead})."
+    return 1
+
+  IO.println "\nAll 6 SWIM Deterministic Simulation Testing (DST) suites PASSED!"
   return 0

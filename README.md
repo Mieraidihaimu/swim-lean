@@ -18,7 +18,7 @@ A formally verified, high-performance implementation of the **SWIM (Structured W
 - **`SwimMathlib/`**: Isolated `Mathlib4` (`v4.36.0`) proof package importing `SwimCore`:
   - `SwimMathlibProofs/EpidemicPMF.lean`: Exact `PMF` push-gossip Markov chain & Phase 2 convergence (`phase2_convergence_whp`), **0 axioms, 0 `sorry`s**.
   - `SwimMathlibProofs/Phase1Growth.lean`: Coupled `Binomial(m, 1/2)` exponential MGF Chernoff bound & full $1 \to n$ Phase 1 + Phase 2 theorem (`full_epidemic_convergence_whp`), **0 axioms, 0 `sorry`s**.
-- **`SimMain.lean`**: `SplitMix64` deterministic discrete-event simulation testing (DST) suite verifying 0 false positives, crash dissemination, asymmetric indirect `pingReq` relay recovery, 10% packet loss tolerance, and empirical $O(\log n)$ scaling up to $N = 64$.
+- **`SimMain.lean`**: `SplitMix64` deterministic discrete-event simulation testing (DST) suite verifying 0 false positives, crash dissemination, asymmetric indirect `pingReq` relay recovery, 10% packet loss tolerance, suspicion refutation after a transient partition, and empirical $O(\log n)$ scaling up to $N = 64$.
 - **`c_runtime/`**: C99 POSIX UDP harness linking `libswim_SwimCore.a` + `libleanshared` with `swim_next_wakeup_at` deadline scheduling.
 
 ## Quick Start
